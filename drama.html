@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<link rel="icon" href="favicon.ico">
+ <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#090909">
+
+<title>DRAMA.NET — Drama</title>
+<meta name="description" content="DRAMA.NET — dramalarni o‘zbek tilida tomosha qiling.">
+
+<link rel="canonical" href="https://begzodbeksodiqov95-cmyk.github.io/drama.net/">
+
+<meta property="og:site_name" content="DRAMA.NET">
+<meta property="og:type" content="video.tv_show">
+<meta property="og:title" content="DRAMA.NET — Drama">
+<meta property="og:description" content="Eng sara dramalarni o‘zbek tilida tomosha qiling.">
+<meta property="og:image" content="">
+<meta property="og:url" content="">
+
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="DRAMA.NET — Drama">
+<meta name="twitter:description" content="Eng sara dramalarni o‘zbek tilida tomosha qiling.">
+<meta name="twitter:image" content="">
+
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#090909;color:white;font-family:Arial}
+header{padding:18px;font-size:25px;font-weight:bold}
+header span{color:#ed3038}
+main{max-width:950px;margin:20px auto;padding:15px}
+.info{display:flex;gap:20px;align-items:flex-start}
+.poster{width:220px;aspect-ratio:3/4;object-fit:cover;border-radius:10px;background:#222}
+.details{flex:1}
+h1{font-size:25px;margin:0 0 12px}
+.meta{color:#aaa;font-size:14px;margin-bottom:15px}
+.description{color:#ccc;line-height:1.7;white-space:pre-line}
+video{width:100%;aspect-ratio:16/9;background:#000;margin-top:22px;border-radius:9px}
+h2{font-size:18px;margin-top:22px}
+.episodes{display:flex;flex-wrap:wrap;gap:9px}
+.episodes button{background:#25252d;color:white;border:1px solid #444;padding:12px 16px;border-radius:7px}
+.episodes button.active{background:#ed3038}
+.message{color:#aaa}
+
+/* IZOHLAR */
+.comments-section{margin-top:35px;border-top:1px solid #292929;padding-top:10px}
+.comment-form{display:flex;flex-direction:column;gap:12px;margin-top:18px}
+.comment-form input,.comment-form textarea{
+ width:100%;padding:13px;background:#191919;color:white;
+ border:1px solid #383838;border-radius:8px;font-size:15px;
+ outline:none;font-family:Arial
+}
+.comment-form textarea{min-height:100px;resize:vertical}
+.comment-form input:focus,.comment-form textarea:focus{border-color:#ed3038}
+.comment-form button{
+ background:#ed3038;color:white;border:0;padding:13px;
+ border-radius:8px;font-size:15px;font-weight:bold;cursor:pointer
+}
+.comment-form button:disabled{opacity:.6}
+.comment-status{color:#aaa;font-size:13px}
+.comment-item{background:#171717;border:1px solid #292929;padding:14px;border-radius:9px;margin-top:12px}
+.comment-author{font-weight:bold;color:#fff}
+.comment-date{color:#888;font-size:12px;margin-top:5px}
+.comment-text{color:#ddd;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;margin-top:10px}
+
+@media(max-width:550px){
+ .poster{width:42%}
+ h1{font-size:19px}
+ .description{font-size:13px}
+ .info{gap:12px}
+}
+</style>
+</head>
+
+<body>
+<header>
+  <a href="index.html" style="color:white;text-decoration:none">
+    DRAMA.<span>NET</span>
+  </a>
+  <a href="index.html" style="float:right;font-size:14px;color:white;text-decoration:none">
+    🏠 Bosh sahifa
+  </a>
+</header>
+
+<main>
+ <div id="content" class="message">Drama yuklanmoqda...</div>
+</main>
+
+<script>
+const SUPABASE_URL='https://esmapqmohwycjubajykf.supabase.co';
+const SUPABASE_KEY='sb_publishable_m_6bKydD0FFI6GSw5tVipw__Ss_qC5a';
+
+const id=new URLSearchParams(location.search).get('id');
+const content=document.getElementById('content');
+
+function safe(v){
+ return String(v??'').replace(/[&<>"']/g,c=>({
+  '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+ }[c]));
+}
+
+function setMeta(selector,value){
+ const el=document.querySelector(selector);
+ if(el)el.setAttribute('content',value||'');
+}
+
+const headers={
+ apikey:SUPABASE_KEY,
+ Authorization:'Bearer '+SUPABASE_KEY
+};
+
+// IZOHLARNI YUKLASH
+async function loadComments(){
+ const list=document.getElementById('comments-list');
+ if(!list)return;
+
+ list.textContent='Izohlar yuklanmoqda...';
+
+ try{
+  const response=await fetch(
+   `${SUPABASE_URL}/rest/v1/drama_comments?select=id,author_name,comment_text,created_at&drama_id=eq.${encodeURIComponent(id)}&order=created_at.desc`,
+   {headers}
+  );
+
+  if(!response.ok)throw Error('Izohlarni yuklashda xatolik');
+
+  const comments=await response.json();
+  list.innerHTML='';
+
+  if(!comments.length){
+   list.textContent='Hozircha izohlar yo‘q. Birinchi bo‘lib izoh yozing!';
+   return;
+  }
+
+  comments.forEach(c=>{
+   const item=document.createElement('div');
+   item.className='comment-item';
+
+   const author=document.createElement('div');
+   author.className='comment-author';
+   author.textContent=c.author_name;
+
+   const date=document.createElement('div');
+   date.className='comment-date';
+   date.textContent=new Date(c.created_at).toLocaleString('uz-UZ');
+
+   const message=document.createElement('div');
+   message.className='comment-text';
+   message.textContent=c.comment_text;
+
+   item.append(author,date,message);
+   list.appendChild(item);
+  });
+
+ }catch(error){
+  list.textContent='Izohlarni yuklab bo‘lmadi. Sahifani yangilang.';
+  console.error(error);
+ }
+}
+
+// IZOHLAR YUBORISH
+async function sendComment(){
+ const nameInput=document.getElementById('comment-name');
+ const textInput=document.getElementById('comment-text');
+ const button=document.getElementById('comment-send');
+ const status=document.getElementById('comment-status');
+
+ const name=nameInput.value.trim();
+ const message=textInput.value.trim();
+
+ if(name.length<2 || name.length>30){
+  status.textContent='Ism 2 dan 30 tagacha belgi bo‘lishi kerak.';
+  return;
+ }
+
+ if(message.length<2 || message.length>1000){
+  status.textContent='Izoh 2 dan 1000 tagacha belgi bo‘lishi kerak.';
+  return;
+ }
+
+ button.disabled=true;
+ status.textContent='Izoh yuborilmoqda...';
+
+ try{
+  const response=await fetch(
+   `${SUPABASE_URL}/rest/v1/drama_comments`,
+   {
+    method:'POST',
+    headers:{
+     ...headers,
+     'Content-Type':'application/json',
+     'Prefer':'return=minimal'
+    },
+    body:JSON.stringify({
+     drama_id:Number(id),
+     author_name:name,
+     comment_text:message
+    })
+   }
+  );
+
+  if(!response.ok){
+   const errorText=await response.text();
+   throw Error(errorText);
+  }
+
+  textInput.value='';
+  status.textContent='Izohingiz muvaffaqiyatli yuborildi! ❤️';
+
+  await loadComments();
+
+ }catch(error){
+  status.textContent='Xatolik: izoh yuborilmadi.';
+  console.error('Izoh yuborish xatosi:',error);
+ }finally{
+  button.disabled=false;
+ }
+}
+
+async function start(){
+ if(!id || !/^\d+$/.test(id)){
+  content.textContent='Drama topilmadi.';
+  return;
+ }
+
+ try{
+  // DRAMANI YUKLASH
+  const r=await fetch(
+   `${SUPABASE_URL}/rest/v1/dramas?select=id,title,description,country,poster_url,video_url,views&id=eq.${encodeURIComponent(id)}`,
+   {headers}
+  );
+
+  if(!r.ok)throw Error('Drama yuklanmadi');
+
+  const data=await r.json();
+  const d=data[0];
+
+  if(!d){
+   content.textContent='Drama topilmadi.';
+   return;
+  }
+
+  // TASHRIF BUYURUVCHINING ID SI
+  let visitorId=localStorage.getItem('drama_visitor_id');
+
+  if(!visitorId){
+   visitorId=crypto.randomUUID();
+   localStorage.setItem('drama_visitor_id',visitorId);
+  }
+
+  // BIR DRAMA UCHUN FAQAT BIR MARTA HISOBLASH
+  try{
+   const viewResponse=await fetch(
+    `${SUPABASE_URL}/rest/v1/rpc/increment_drama_views`,
+    {
+     method:'POST',
+     headers:{
+      ...headers,
+      'Content-Type':'application/json'
+     },
+     body:JSON.stringify({
+      p_drama_id:Number(id),
+      p_visitor_id:visitorId
+     })
+    }
+   );
+
+   if(viewResponse.ok){
+    const newViews=await viewResponse.json();
+
+    if(typeof newViews==='number' || (typeof newViews==='string' && !isNaN(Number(newViews)))){
+     d.views=Number(newViews);
+    }
+   }else{
+    console.error('Ko‘rilish xatosi:',await viewResponse.text());
+   }
+  }catch(viewError){
+   console.error('Ko‘rilish xatosi:',viewError);
+  }
+
+  // SEO
+  const pageUrl=location.href;
+  const description=(
+   d.title+' — '+(d.description||'DRAMA.NET saytida o‘zbek tilida tomosha qiling.')
+  ).slice(0,160);
+
+  document.title=d.title+' — DRAMA.NET';
+  document.querySelector('meta[name="description"]').content=description;
+  document.querySelector('link[rel="canonical"]').href=pageUrl;
+
+  setMeta('meta[property="og:title"]',d.title+' — DRAMA.NET');
+  setMeta('meta[property="og:description"]',description);
+  setMeta('meta[property="og:image"]',d.poster_url);
+  setMeta('meta[property="og:url"]',pageUrl);
+
+  setMeta('meta[name="twitter:title"]',d.title+' — DRAMA.NET');
+  setMeta('meta[name="twitter:description"]',description);
+  setMeta('meta[name="twitter:image"]',d.poster_url);
+
+  // STRUCTURED DATA
+  const schema={
+   "@context":"https://schema.org",
+   "@type":"TVSeries",
+   "name":d.title,
+   "description":description,
+   "image":d.poster_url,
+   "url":pageUrl,
+   "inLanguage":"uz",
+   "countryOfOrigin":d.country ? {
+    "@type":"Country",
+    "name":d.country
+   } : undefined,
+   "publisher":{
+    "@type":"Organization",
+    "name":"DRAMA.NET"
+   }
+  };
+
+  const schemaScript=document.createElement('script');
+  schemaScript.type='application/ld+json';
+  schemaScript.textContent=JSON.stringify(schema);
+  document.head.appendChild(schemaScript);
+
+  // SAHIFA DIZAYNI
+  content.innerHTML=`
+   <div class="info">
+    <img class="poster" src="${safe(d.poster_url)}" alt="${safe(d.title)}">
+    <div class="details">
+     <h1>${safe(d.title)}</h1>
+     <div class="meta">
+      ${safe(d.country||'')} ·
+      <span id="views">${Number(d.views)||0}</span>
+      marta ko‘rilgan
+     </div>
+     <div class="description">${safe(d.description||'')}</div>
+    </div>
+   </div>
+
+   <video id="player" controls playsinline></video>
+
+   <h2>QISMLAR</h2>
+   <div class="episodes" id="episodes">Qismlar yuklanmoqda...</div>
+
+   <section class="comments-section">
+    <h2>💬 IZOHLAR</h2>
+
+    <form class="comment-form" id="comment-form">
+     <input
+      id="comment-name"
+      type="text"
+      placeholder="Ismingiz"
+      minlength="2"
+      maxlength="30"
+      required
+     >
+
+     <textarea
+      id="comment-text"
+      placeholder="Izohingizni yozing..."
+      minlength="2"
+      maxlength="1000"
+      required
+     ></textarea>
+
+     <button id="comment-send" type="submit">Izohni yuborish</button>
+     <div class="comment-status" id="comment-status"></div>
+    </form>
+
+    <div id="comments-list" style="margin-top:20px">
+     Izohlar yuklanmoqda...
+    </div>
+   </section>
+  `;
+
+  // IZOHLARNI ISHLATISH
+  document.getElementById('comment-form').addEventListener('submit',async e=>{
+   e.preventDefault();
+   await sendComment();
+  });
+
+  await loadComments();
+
+  // QISMLARNI YUKLASH
+  const ep=await fetch(
+   `${SUPABASE_URL}/rest/v1/episodes?select=episode_number,video_url&drama_id=eq.${encodeURIComponent(id)}&order=episode_number.asc`,
+   {headers}
+  );
+
+  if(!ep.ok)throw Error('Qismlar yuklanmadi');
+
+  const episodes=await ep.json();
+  const list=document.getElementById('episodes');
+  const player=document.getElementById('player');
+
+  list.innerHTML='';
+
+  if(!episodes.length){
+   list.textContent='Hozircha qismlar mavjud emas.';
+   if(d.video_url)player.src=d.video_url;
+  }else{
+   episodes.forEach((e,i)=>{
+    const b=document.createElement('button');
+    b.textContent=e.episode_number+'-qism';
+
+    b.onclick=()=>{
+     player.src=e.video_url;
+     player.play().catch(()=>{});
+
+     list.querySelectorAll('button').forEach(x=>
+      x.classList.remove('active')
+     );
+
+     b.classList.add('active');
+    };
+
+    list.appendChild(b);
+
+    if(i===0)b.click();
+   });
+  }
+
+ }catch(e){
+  content.textContent='Xatolik: '+e.message;
+  console.error(e);
+ }
+}
+
+start();
+</script>
+</body>
+</html>

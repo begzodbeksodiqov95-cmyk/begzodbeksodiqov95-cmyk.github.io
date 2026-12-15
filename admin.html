@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#090909">
+<title>DRAMA.NET — Admin</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#090909;color:#fff;
+ font-family:Arial,sans-serif;padding:18px;
+}
+.container{max-width:650px;margin:auto}
+h1{text-align:center;color:#ed3038;font-size:30px}
+h2{font-size:20px;margin-top:10px}
+.panel{
+ background:#171717;padding:20px;border-radius:12px;
+ border:1px solid #292929;margin-top:20px;
+}
+label{display:block;margin:15px 0 7px;color:#ccc}
+input,textarea,select{
+ width:100%;padding:13px;border-radius:7px;
+ border:1px solid #333;background:#101010;
+ color:white;font-size:15px;
+}
+textarea{min-height:90px;resize:vertical}
+button{
+ width:100%;padding:15px;border:0;border-radius:7px;
+ background:#ed3038;color:white;font-size:15px;
+ font-weight:bold;margin-top:18px;cursor:pointer;
+}
+button:disabled{opacity:.5;cursor:wait}
+.hidden{display:none}
+#message{
+ margin-top:18px;padding:13px;border-radius:7px;
+ background:#222;white-space:pre-wrap;overflow-wrap:anywhere;
+ line-height:1.5;
+}
+.note{color:#999;font-size:13px;margin-top:8px}
+</style>
+</head>
+
+<body>
+<div class="container">
+<h1>DRAMA.NET</h1>
+
+<div class="panel">
+
+<label>Admin PIN (6 raqam)</label>
+<input id="pin" type="password" maxlength="6"
+ inputmode="numeric" placeholder="PIN kod">
+
+<label>Amalni tanlang</label>
+<select id="mode">
+ <option value="new">Yangi drama yuklash</option>
+ <option value="episode">Qism qo‘shish</option>
+ <option value="delete">Dramani o‘chirish</option>
+ <option value="top">TOP ga qo‘shish</option>
+</select>
+
+<section id="newSection">
+<h2>Yangi drama</h2>
+
+<label>Drama nomi</label>
+<input id="title" placeholder="Drama nomi">
+
+<label>Tavsif</label>
+<textarea id="description" placeholder="Drama haqida"></textarea>
+
+<label>Mamlakat</label>
+<input id="country" placeholder="Janubiy Koreya">
+
+<label>Poster rasmi</label>
+<input id="poster" type="file" accept="image/*">
+
+<label>Video</label>
+<input id="video" type="file" accept="video/*">
+<p class="note">Video va poster tanlangandan keyin yuklashni boshlang.</p>
+
+<button id="uploadDrama">DRAMANI YUKLASH</button>
+</section>
+
+<section id="episodeSection" class="hidden">
+<h2>Qism qo‘shish</h2>
+
+<label>Drama tanlang</label>
+<select id="episodeDrama">
+<option value="">Dramalar yuklanmoqda...</option>
+</select>
+
+<label>Qism raqami</label>
+<input id="episodeNumber" type="number" min="1" placeholder="1">
+
+<label>Qism nomi</label>
+<input id="episodeTitle" placeholder="1-qism">
+
+<label>Video</label>
+<input id="episodeVideo" type="file" accept="video/*">
+
+<button id="uploadEpisode">QISMNI YUKLASH</button>
+</section>
+
+<section id="deleteSection" class="hidden">
+<h2>Dramani o‘chirish</h2>
+
+<label>O‘chiriladigan drama</label>
+<select id="deleteDrama">
+<option value="">Dramalar yuklanmoqda...</option>
+</select>
+
+<button id="deleteButton" style="background:#a71929">
+DRAMANI O‘CHIRISH
+</button>
+</section>
+<section id="topSection" class="hidden">
+<h2>TOP ga qo‘shish</h2>
+
+<label>TOP ga chiqariladigan drama</label>
+<select id="topDrama">
+<option value="">Dramalar yuklanmoqda...</option>
+</select>
+
+<button id="topButton">TOP GA QO‘SHISH</button>
+</section>
+<div id="message">Admin panel tayyor.</div>
+
+</div>
+</div>
+
+<script>
+const SUPABASE_URL =
+"https://esmapqmohwycjubajykf.supabase.co";
+
+const SUPABASE_KEY =
+"sb_publishable_m_6bKydD0FFI6GSw5tVipw__Ss_qC5a";
+
+const db = window.supabase.createClient(
+ SUPABASE_URL,
+ SUPABASE_KEY
+);
+
+const $ = id => document.getElementById(id);
+
+function show(message){
+ $("message").textContent = message;
+}
+
+async function invokeUpload(action,payload={}){
+ const {data,error}=await db.functions.invoke(
+  "admin-upload",
+  {
+   body:{
+    action,
+    pin:$("pin").value.trim(),
+    ...payload
+   }
+  }
+ );
+
+ if(error){
+  let details=error.message;
+  try{
+   if(error.context){
+    const response=await error.context.json();
+    details=response.error || response.message || details;
+   }
+  }catch(e){}
+  throw new Error(details);
+ }
+
+ if(data?.error) throw new Error(data.error);
+
+ return data;
+}
+
+async function uploadFile(url,file){
+ const response=await fetch(url,{
+  method:"PUT",
+  headers:{
+   "Content-Type":file.type || "application/octet-stream"
+  },
+  body:file
+ });
+
+ if(!response.ok){
+  const details=await response.text();
+  throw new Error(
+   "Fayl yuklanmadi ("+response.status+"): "+details
+  );
+ }
+}
+
+async function loadDramas(){
+ show("Dramalar ro‘yxati yuklanmoqda...");
+
+ const {data,error}=await db
+  .from("dramas")
+  .select("id,title")
+  .order("created_at",{ascending:false});
+
+ if(error) throw error;
+
+ for(const id of ["episodeDrama","deleteDrama","topDrama"]){
+  const select=$(id);
+  select.innerHTML='<option value="">Drama tanlang</option>';
+
+  (data || []).forEach(drama=>{
+   const option=document.createElement("option");
+   option.value=drama.id;
+   option.textContent=drama.title;
+   select.appendChild(option);
+  });
+ }
+
+ show("Admin panel tayyor. Dramalar: "+(data?.length || 0));
+}
+
+$("mode").addEventListener("change",async()=>{
+ const mode=$("mode").value;
+
+ $("newSection").classList.toggle("hidden",mode!=="new");
+ $("episodeSection").classList.toggle("hidden",mode!=="episode");
+ $("deleteSection").classList.toggle("hidden",mode!=="delete");
+$("topSection").classList.toggle("hidden",mode!=="top");
+ if(mode==="episode" || mode==="delete" || mode==="top"){
+  try{
+   await loadDramas();
+  }catch(error){
+   show("Dramalarni yuklashda xatolik: "+error.message);
+  }
+ }
+});
+
+$("uploadDrama").addEventListener("click",async()=>{
+ const button=$("uploadDrama");
+ button.disabled=true;
+
+ try{
+  const pin=$("pin").value.trim();
+  const title=$("title").value.trim();
+  const poster=$("poster").files[0];
+  const video=$("video").files[0];
+
+  if(!/^\d{6}$/.test(pin))
+   throw new Error("6 xonali PIN kiriting.");
+
+  if(!title)
+   throw new Error("Drama nomini kiriting.");
+
+  if(!poster || !video)
+   throw new Error("Poster va video tanlang.");
+
+  show("Drama tayyorlanmoqda...");
+
+  const prepared=await invokeUpload("prepareDrama",{
+   title,
+   description:$("description").value.trim(),
+   country:$("country").value.trim(),
+   posterName:poster.name,
+   posterType:poster.type,
+   videoName:video.name,
+   videoType:video.type
+  });
+
+  if(!prepared.posterUploadUrl || !prepared.videoUploadUrl)
+   throw new Error("Yuklash manzillari olinmadi.");
+
+  show("Poster yuklanmoqda...");
+  await uploadFile(prepared.posterUploadUrl,poster);
+
+  show("Video yuklanmoqda...");
+  await uploadFile(prepared.videoUploadUrl,video);
+
+  show("Drama nashr qilinmoqda...");
+
+  const result=await invokeUpload("publishDrama",{
+   dramaId:prepared.dramaId,
+   posterPath:prepared.posterPath,
+   videoPath:prepared.videoPath
+  });
+
+  show(result.message || "Drama muvaffaqiyatli yuklandi!");
+
+  $("title").value="";
+  $("description").value="";
+  $("country").value="";
+  $("poster").value="";
+  $("video").value="";
+
+  await loadDramas();
+
+ }catch(error){
+  show("XATOLIK: "+error.message);
+ }finally{
+  button.disabled=false;
+ }
+});
+
+$("uploadEpisode").addEventListener("click",async()=>{
+ const button=$("uploadEpisode");
+ button.disabled=true;
+
+ try{
+  const pin=$("pin").value.trim();
+  const dramaId=$("episodeDrama").value;
+  const number=Number($("episodeNumber").value);
+  const title=$("episodeTitle").value.trim();
+  const video=$("episodeVideo").files[0];
+
+  if(!/^\d{6}$/.test(pin))
+   throw new Error("6 xonali PIN kiriting.");
+
+  if(!dramaId)
+   throw new Error("Drama tanlang.");
+
+  if(!Number.isInteger(number) || number<1)
+   throw new Error("Qism raqamini kiriting.");
+
+  if(!video)
+   throw new Error("Video tanlang.");
+
+  show("Qism tayyorlanmoqda...");
+
+  const prepared=await invokeUpload("prepareEpisode",{
+   dramaId,
+   episodeNumber:number,
+   title:title || number+"-qism",
+   videoName:video.name,
+   videoType:video.type
+  });
+
+  if(!prepared.videoUploadUrl)
+   throw new Error("Video yuklash manzili olinmadi.");
+
+  show("Video yuklanmoqda...");
+  await uploadFile(prepared.videoUploadUrl,video);
+
+  show("Qism saqlanmoqda...");
+
+  const result=await invokeUpload("addEpisode",{
+   episodeId:prepared.episodeId,
+   videoPath:prepared.videoPath
+  });
+
+  show(result.message || "Qism muvaffaqiyatli qo‘shildi!");
+
+  $("episodeNumber").value="";
+  $("episodeTitle").value="";
+  $("episodeVideo").value="";
+
+ }catch(error){
+  show("XATOLIK: "+error.message);
+ }finally{
+  button.disabled=false;
+ }
+});
+
+$("deleteButton").addEventListener("click",async()=>{
+ const button=$("deleteButton");
+ const pin=$("pin").value.trim();
+ const dramaId=$("deleteDrama").value;
+ const dramaName=$("deleteDrama").selectedOptions[0]?.textContent;
+
+ if(!/^\d{6}$/.test(pin)){
+  show("6 xonali PIN kodni kiriting.");
+  return;
+ }
+
+ if(!dramaId){
+  show("Avval dramani tanlang.");
+  return;
+ }
+
+ if(!confirm(
+  '"'+dramaName+'" dramasi va uning qismlari butunlay o‘chiriladi. Davom etasizmi?'
+ )) return;
+
+ button.disabled=true;
+
+ try{
+  show("Drama o‘chirilmoqda...");
+
+  const {data,error}=await db.functions.invoke(
+   "admin-delete",
+   {body:{pin,dramaId}}
+  );
+
+  if(error) throw error;
+  if(data?.error) throw new Error(data.error);
+  if(!data?.success) throw new Error("O‘chirish amalga oshmadi.");
+
+  show(data.message || "Drama muvaffaqiyatli o‘chirildi!");
+
+  await loadDramas();
+
+ }catch(error){
+  show("XATOLIK: "+error.message);
+ }finally{
+  button.disabled=false;
+ }
+});
+$("topButton").addEventListener("click",async()=>{
+ const button=$("topButton");
+ const pin=$("pin").value.trim();
+ const dramaId=$("topDrama").value;
+
+ if(!/^\d{6}$/.test(pin)){
+  show("6 xonali PIN kodni kiriting.");
+  return;
+ }
+
+ if(!dramaId){
+  show("Avval dramani tanlang.");
+  return;
+ }
+
+ button.disabled=true;
+
+ try{
+  show("Drama TOP ga qo‘shilmoqda...");
+
+  const result=await invokeUpload("addToTop",{dramaId});
+
+  show(result.message || "Drama TOP ga qo‘shildi!");
+
+ }catch(error){
+  show("XATOLIK: "+error.message);
+ }finally{
+  button.disabled=false;
+ }
+});
+loadDramas().catch(error=>{
+ show("SUPABASE XATOLIGI: "+error.message);
+});
+</script>
+
+</body>
+</html>
